@@ -1,0 +1,79 @@
+services:
+  # 1. ORQUESTADOR: ZooKeeper (requerido por Kafka)
+  zookeeper:
+    image: wurstmeister/zookeeper
+    container_name: zookeeper-bulk
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  # 2. SISTEMA DE MENSAJERÍA: Kafka
+  kafka:
+    image: wurstmeister/kafka
+    container_name: kafka-bulk
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_ADVERTISED_HOST_NAME: localhost
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+
+  # 3. ALMACÉN DE BÚSQUEDA: Elasticsearch (Simple)
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.0
+    container_name: elasticsearch-bulk
+    ports:
+      - "9200:9200"
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false         # Desactiva seguridad (desarrollo)
+      - bootstrap.memory_lock=true
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g           # Ajusta memoria según tu máquina
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    networks:
+      - elasticnet
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.13.0
+    container_name: kibana-bulk
+    ports:
+      - 5601:5601
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - xpack.security.enabled=false         # Desactiva login (desarrollo)
+    depends_on:
+      - elasticsearch
+    networks:
+      - elasticnet
+
+  # 4. ALMACÉN DE CACHE: Redis
+  redis:
+    image: redis:7.2.4-alpine
+    container_name: redis-bulk
+    ports:
+      - "6379:6379"
+
+  # 5. ALMACÉN PRINCIPAL: PostgreSQL (simulando la tabla 'sueldos')
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres-bulk
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: salarydb
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+
+volumes:
+  esdata:
+
+networks:
+  elasticnet:
